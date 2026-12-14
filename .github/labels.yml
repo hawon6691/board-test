@@ -1,0 +1,65 @@
+# ==========================================
+# 작업 단위 라벨 (10종)
+# ==========================================
+- name: "feature"
+  color: "0E8A16"
+  description: "새로운 기능 추가 및 구현"
+
+- name: "bug"
+  color: "B60205"
+  description: "의도하지 않은 동작이나 오류 수정 (긴급하지 않은 일반 버그)"
+
+- name: "hotfix"
+  color: "FF0000"
+  description: "운영 환경에서 발생한 치명적 버그의 긴급 수정"
+
+- name: "refactor"
+  color: "5319E7"
+  description: "결과의 변경 없이 코드의 구조나 가독성, 성능을 개선하는 작업"
+
+- name: "perf"
+  color: "6E151B"
+  description: "쿼리 튜닝, 인덱스 추가, 캐싱 도입 등 시스템 응답 속도 및 처리량 개선"
+
+- name: "db"
+  color: "08D608"
+  description: "테이블 설계, 스키마 변경, 마이그레이션 스크립트 작성 등 데이터베이스 관련 작업"
+
+- name: "infra"
+  color: "8CA172"
+  description: "Docker, GitHub Actions, 클라우드 및 웹 서버 설정 등 배포·인프라 환경 구성"
+
+- name: "chore"
+  color: "FBCA04"
+  description: "빌드 설정, 패키지 매니저 수정 등 프로덕션 코드 변경 없는 기타 작업"
+
+- name: "docs"
+  color: "1D76DB"
+  description: "README, 주석, API 문서 수정 등 코드 변경 없는 문서 작업"
+
+- name: "test"
+  color: "000000"
+  description: "테스트 코드 작성 및 수정"
+
+# ==========================================
+# 상태 및 협업 라벨 (5종)
+# ==========================================
+- name: "WIP"
+  color: "1D2824"
+  description: "아직 작업 중이니 리뷰하지 말라는 표시"
+
+- name: "review needed"
+  color: "34E60F"
+  description: "코드 리뷰가 급히 필요한 상태"
+
+- name: "blocked"
+  color: "2A054D"
+  description: "선행 작업이나 외부 요인으로 진행이 막힌 상태"
+
+- name: "good first issue"
+  color: "93E65E"
+  description: "처음 기여하거나 온보딩 중인 팀원에게 추천하는 이슈"
+
+- name: "help wanted"
+  color: "5319E7"
+  description: "다른 팀원의 도움이나 논의가 필요한 이슈"

@@ -1,0 +1,83 @@
+# ==========================================
+# Common (OS, IDE, Secrets, Logs)
+# ==========================================
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE & Editors
+.idea/
+.vscode/
+*.swp
+*.swo
+*.iml
+
+# Environment Variables & Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# Logs
+logs/
+*.log
+
+# ==========================================
+# NestJS (TypeScript) & Express (JavaScript)
+# ==========================================
+node_modules/
+dist/
+build/
+coverage/
+.nyc_output/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.eslintcache
+
+# ==========================================
+# Spring (Java / Gradle / Maven)
+# ==========================================
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Maven
+target/
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+
+# Spring Boot Secrets & Local DB
+application-secret.yml
+application-secret.properties
+application-local.yml
+application-local.properties
+*.h2.db
+
+# ==========================================
+# Django (Python)
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual Environments
+venv/
+.venv/
+env/
+ENV/
+
+# Django Local Files
+db.sqlite3
+db.sqlite3-journal
+media/
+staticfiles/
+*.pot
+local_settings.py
+.pytest_cache/
