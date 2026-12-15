@@ -1,0 +1,331 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ==========================================
+// Enums
+// ==========================================
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum GalleryStatus {
+  ACTIVE
+  VACANT
+  CLOSED
+}
+
+enum PostStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum AttachmentFileType {
+  TXT
+  PNG
+  JPEG
+  GIF
+}
+
+enum ReactionType {
+  UP
+  DOWN
+}
+
+enum ReportTargetType {
+  POST
+  COMMENT
+}
+
+enum ReportStatus {
+  PENDING
+  RESOLVED
+}
+
+enum NotificationType {
+  NEW_COMMENT
+  NEW_REPLY
+  MENTION
+  REPORT_THRESHOLD
+}
+
+// ==========================================
+// 1. 회원 및 갤러리 관리 영역
+// ==========================================
+
+model User {
+  id                BigInt   @id @default(autoincrement())
+  email             String   @unique @db.VarChar(255)
+  passwordHash      String   @map("password_hash") @db.VarChar(255)
+  nickname          String   @unique @db.VarChar(50)
+  role              UserRole @default(USER)
+  profanityFilterOn Boolean  @default(true) @map("profanity_filter_on")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  ownedGalleries        Gallery[]        @relation("GalleryOwner")
+  managedGalleries      GalleryManager[]
+  galleryBans           GalleryBan[]     @relation("BannedUser")
+  issuedBans            GalleryBan[]     @relation("BannedByAdmin")
+  createdTags           GalleryTag[]
+  posts                 Post[]
+  postReactions         PostReaction[]
+  postScraps            PostScrap[]
+  comments              Comment[]
+  commentMentions       CommentMention[]
+  reports               Report[]
+  receivedNotifications Notification[]   @relation("NotificationReceiver")
+  sentNotifications     Notification[]   @relation("NotificationSender")
+
+  @@map("users")
+}
+
+model Gallery {
+  id                 BigInt        @id @default(autoincrement())
+  slug               String        @unique @db.VarChar(50)
+  name               String        @db.VarChar(100)
+  description        String?       @db.Text
+  ownerId            BigInt?       @map("owner_id")
+  status             GalleryStatus @default(ACTIVE)
+  closedAt           DateTime?     @map("closed_at")
+  popularThreshold   Int           @default(10) @map("popular_threshold")
+  isCategoryRequired Boolean       @default(false) @map("is_category_required")
+  createdAt          DateTime      @default(now()) @map("created_at")
+
+  owner      User?             @relation("GalleryOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  managers   GalleryManager[]
+  bans       GalleryBan[]
+  categories GalleryCategory[]
+  tags       GalleryTag[]
+  posts      Post[]
+
+  @@index([status, closedAt])
+  @@map("galleries")
+}
+
+model GalleryManager {
+  id             BigInt   @id @default(autoincrement())
+  galleryId      BigInt   @map("gallery_id")
+  userId         BigInt   @map("user_id")
+  canEditGallery Boolean  @default(false) @map("can_edit_gallery")
+  canManageTags  Boolean  @default(true) @map("can_manage_tags")
+  canManagePosts Boolean  @default(true) @map("can_manage_posts")
+  canBanUsers    Boolean  @default(true) @map("can_ban_users")
+  appointedAt    DateTime @default(now()) @map("appointed_at")
+
+  gallery Gallery @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([galleryId, userId])
+  @@index([galleryId, appointedAt])
+  @@map("gallery_managers")
+}
+
+model GalleryBan {
+  id        BigInt    @id @default(autoincrement())
+  galleryId BigInt    @map("gallery_id")
+  userId    BigInt    @map("user_id")
+  bannedBy  BigInt?   @map("banned_by")
+  reason    String?   @db.VarChar(255)
+  expiredAt DateTime? @map("expired_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  gallery     Gallery @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+  user        User    @relation("BannedUser", fields: [userId], references: [id], onDelete: Cascade)
+  bannedAdmin User?   @relation("BannedByAdmin", fields: [bannedBy], references: [id], onDelete: SetNull)
+
+  @@index([galleryId, userId])
+  @@map("gallery_bans")
+}
+
+// ==========================================
+// 2. 카테고리 및 태그 영역
+// ==========================================
+
+model GalleryCategory {
+  id        BigInt @id @default(autoincrement())
+  galleryId BigInt @map("gallery_id")
+  name      String @db.VarChar(30)
+  sortOrder Int    @default(0) @map("sort_order")
+
+  gallery Gallery @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+  posts   Post[]
+
+  @@index([galleryId, sortOrder])
+  @@map("gallery_categories")
+}
+
+model GalleryTag {
+  id         BigInt   @id @default(autoincrement())
+  galleryId  BigInt   @map("gallery_id")
+  name       String   @db.VarChar(30)
+  isOfficial Boolean  @default(false) @map("is_official")
+  createdBy  BigInt?  @map("created_by")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  gallery Gallery   @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+  creator User?     @relation(fields: [createdBy], references: [id], onDelete: SetNull)
+  posts   PostTag[]
+
+  @@unique([galleryId, name])
+  @@map("gallery_tags")
+}
+
+// ==========================================
+// 3. 게시글, 첨부파일, 반응, 스크랩 영역
+// ==========================================
+
+model Post {
+  id           BigInt     @id @default(autoincrement())
+  galleryId    BigInt     @map("gallery_id")
+  categoryId   BigInt?    @map("category_id")
+  userId       BigInt     @map("user_id")
+  title        String     @db.VarChar(200)
+  content      String     @db.Text
+  status       PostStatus @default(PUBLISHED)
+  isNotice     Boolean    @default(false) @map("is_notice")
+  isBlinded    Boolean    @default(false) @map("is_blinded")
+  hasProfanity Boolean    @default(false) @map("has_profanity")
+  viewCount    Int        @default(0) @map("view_count")
+  upvotes      Int        @default(0)
+  downvotes    Int        @default(0)
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  gallery     Gallery          @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+  category    GalleryCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  author      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tags        PostTag[]
+  attachments PostAttachment[]
+  reactions   PostReaction[]
+  scraps      PostScrap[]
+  comments    Comment[]
+
+  @@index([galleryId, status, isNotice, createdAt])
+  @@map("posts")
+}
+
+model PostTag {
+  postId BigInt @map("post_id")
+  tagId  BigInt @map("tag_id")
+
+  post Post       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tag  GalleryTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([postId, tagId])
+  @@map("post_tags")
+}
+
+model PostAttachment {
+  id            BigInt             @id @default(autoincrement())
+  postId        BigInt?            @map("post_id")
+  originalName  String             @map("original_name") @db.VarChar(255)
+  storedPath    String             @map("stored_path") @db.VarChar(500)
+  fileType      AttachmentFileType @map("file_type")
+  fileSize      BigInt             @map("file_size")
+  isInlineImage Boolean            @default(false) @map("is_inline_image")
+
+  post Post? @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@map("post_attachments")
+}
+
+model PostReaction {
+  postId    BigInt       @map("post_id")
+  userId    BigInt       @map("user_id")
+  type      ReactionType
+  createdAt DateTime     @default(now()) @map("created_at")
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@map("post_reactions")
+}
+
+model PostScrap {
+  userId    BigInt   @map("user_id")
+  postId    BigInt   @map("post_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([userId, postId])
+  @@map("post_scraps")
+}
+
+// ==========================================
+// 4. 댓글, 멘션, 신고, 알림 영역
+// ==========================================
+
+model Comment {
+  id           BigInt   @id @default(autoincrement())
+  postId       BigInt   @map("post_id")
+  userId       BigInt   @map("user_id")
+  parentId     BigInt?  @map("parent_id")
+  content      String   @db.Text
+  isBlinded    Boolean  @default(false) @map("is_blinded")
+  hasProfanity Boolean  @default(false) @map("has_profanity")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  post     Post             @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent   Comment?         @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies  Comment[]        @relation("CommentReplies")
+  mentions CommentMention[]
+
+  @@index([postId, createdAt])
+  @@map("comments")
+}
+
+model CommentMention {
+  id              BigInt @id @default(autoincrement())
+  commentId       BigInt @map("comment_id")
+  mentionedUserId BigInt @map("mentioned_user_id")
+
+  comment       Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  mentionedUser User    @relation(fields: [mentionedUserId], references: [id], onDelete: Cascade)
+
+  @@map("comment_mentions")
+}
+
+model Report {
+  id         BigInt           @id @default(autoincrement())
+  reporterId BigInt           @map("reporter_id")
+  targetType ReportTargetType @map("target_type")
+  targetId   BigInt           @map("target_id")
+  reason     String           @db.VarChar(255)
+  status     ReportStatus     @default(PENDING)
+  createdAt  DateTime         @default(now()) @map("created_at")
+
+  reporter User @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@unique([reporterId, targetType, targetId], map: "uk_reports_duplicate_check")
+  @@index([targetType, targetId, status])
+  @@map("reports")
+}
+
+model Notification {
+  id         BigInt           @id @default(autoincrement())
+  receiverId BigInt           @map("receiver_id")
+  senderId   BigInt?          @map("sender_id")
+  type       NotificationType
+  targetUrl  String           @map("target_url") @db.VarChar(255)
+  isRead     Boolean          @default(false) @map("is_read")
+  createdAt  DateTime         @default(now()) @map("created_at")
+
+  receiver User  @relation("NotificationReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  sender   User? @relation("NotificationSender", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([receiverId, isRead, createdAt])
+  @@map("notifications")
+}
