@@ -137,7 +137,7 @@
 | 컬럼명 | 타입 | 제약조건 | 설명 |
 | --- | --- | --- | --- |
 | `id` | `BIGINT` | `PK`, `AUTO_INCREMENT` | 파일 고유 ID |
-| `post_id` | `BIGINT` | `FK (posts.id)`, `NOT NULL`, `ON DELETE CASCADE` | 소속 게시글 (글 삭제 시 메타데이터 삭제) |
+| `post_id` | `BIGINT` | `FK (posts.id)`, `NULL`, `ON DELETE CASCADE` | 소속 게시글 (글 삭제 시 메타데이터 삭제) |
 | `original_name` | `VARCHAR(255)` | `NOT NULL` | 원본 파일명 |
 | `stored_path` | `VARCHAR(500)` | `NOT NULL` | 서버/S3 저장 경로 |
 | `file_type` | `ENUM` | `NOT NULL` | `'TXT'`, `'PNG'`, `'JPEG'`, `'GIF'` |

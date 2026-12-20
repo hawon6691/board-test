@@ -55,7 +55,7 @@ model Gallery {
   isCategoryRequired Boolean   @default(false) @map("is_category_required")
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
-  owner      User?             @relation("GalleryOwner", fields: [ownerId], references: [id], onDelete: SetNull, map: "fk_galleries_owner")
+  owner      User?             @relation("GalleryOwner", fields: [ownerId], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_galleries_owner")
   managers   GalleryManager[]
   bans       GalleryBan[]
   categories GalleryCategory[]
@@ -75,8 +75,8 @@ model GalleryManager {
   canBanUsers    Boolean  @default(true) @map("can_ban_users")
   appointedAt    DateTime @default(now()) @map("appointed_at") @db.Timestamptz
 
-  gallery Gallery @relation(fields: [galleryId], references: [id], onDelete: Cascade, map: "fk_gallery_managers_gallery")
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade, map: "fk_gallery_managers_user")
+  gallery Gallery @relation(fields: [galleryId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_gallery_managers_gallery")
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_gallery_managers_user")
 
   @@unique([galleryId, userId], map: "uk_gallery_managers_gal_user")
   @@index([galleryId, appointedAt(sort: Asc)], map: "idx_gallery_managers_succession")
@@ -92,9 +92,9 @@ model GalleryBan {
   expiredAt DateTime? @map("expired_at") @db.Timestamptz
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
-  gallery     Gallery @relation(fields: [galleryId], references: [id], onDelete: Cascade, map: "fk_gallery_bans_gallery")
-  user        User    @relation("BannedUser", fields: [userId], references: [id], onDelete: Cascade, map: "fk_gallery_bans_user")
-  bannedAdmin User?   @relation("BannedByAdmin", fields: [bannedBy], references: [id], onDelete: SetNull, map: "fk_gallery_bans_admin")
+  gallery     Gallery @relation(fields: [galleryId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_gallery_bans_gallery")
+  user        User    @relation("BannedUser", fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_gallery_bans_user")
+  bannedAdmin User?   @relation("BannedByAdmin", fields: [bannedBy], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_gallery_bans_admin")
 
   @@index([galleryId, userId, expiredAt], map: "idx_gallery_bans_check")
   @@map("gallery_bans")
@@ -110,7 +110,7 @@ model GalleryCategory {
   name      String @db.VarChar(30)
   sortOrder Int    @default(0) @map("sort_order")
 
-  gallery Gallery @relation(fields: [galleryId], references: [id], onDelete: Cascade, map: "fk_gallery_categories_gallery")
+  gallery Gallery @relation(fields: [galleryId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_gallery_categories_gallery")
   posts   Post[]
 
   @@unique([galleryId, name], map: "uk_gallery_categories_gal_name")
@@ -125,8 +125,8 @@ model GalleryTag {
   createdBy  BigInt?  @map("created_by")
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  gallery Gallery   @relation(fields: [galleryId], references: [id], onDelete: Cascade, map: "fk_gallery_tags_gallery")
-  creator User?     @relation(fields: [createdBy], references: [id], onDelete: SetNull, map: "fk_gallery_tags_creator")
+  gallery Gallery   @relation(fields: [galleryId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_gallery_tags_gallery")
+  creator User?     @relation(fields: [createdBy], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_gallery_tags_creator")
   posts   PostTag[]
 
   @@unique([galleryId, name], map: "uk_gallery_tags_gal_name")
@@ -155,9 +155,9 @@ model Post {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
-  gallery     Gallery          @relation(fields: [galleryId], references: [id], onDelete: Cascade, map: "fk_posts_gallery")
-  category    GalleryCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull, map: "fk_posts_category")
-  author      User             @relation(fields: [userId], references: [id], onDelete: Cascade, map: "fk_posts_user")
+  gallery     Gallery          @relation(fields: [galleryId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_posts_gallery")
+  category    GalleryCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_posts_category")
+  author      User             @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_posts_user")
   tags        PostTag[]
   attachments PostAttachment[]
   reactions   PostReaction[]
@@ -174,8 +174,8 @@ model PostTag {
   postId BigInt @map("post_id")
   tagId  BigInt @map("tag_id")
 
-  post Post       @relation(fields: [postId], references: [id], onDelete: Cascade, map: "fk_post_tags_post")
-  tag  GalleryTag @relation(fields: [tagId], references: [id], onDelete: Cascade, map: "fk_post_tags_tag")
+  post Post       @relation(fields: [postId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_post_tags_post")
+  tag  GalleryTag @relation(fields: [tagId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_post_tags_tag")
 
   @@id([postId, tagId])
   @@index([tagId, postId], map: "idx_post_tags_tag")
@@ -184,14 +184,14 @@ model PostTag {
 
 model PostAttachment {
   id            BigInt  @id @default(autoincrement())
-  postId        BigInt  @map("post_id")
+  postId        BigInt? @map("post_id")
   originalName  String  @map("original_name") @db.VarChar(255)
   storedPath    String  @map("stored_path") @db.VarChar(500)
   fileType      String  @map("file_type") @db.VarChar(10)
   fileSize      BigInt  @map("file_size")
   isInlineImage Boolean @default(false) @map("is_inline_image")
 
-  post Post @relation(fields: [postId], references: [id], onDelete: Cascade, map: "fk_post_attachments_post")
+  post Post? @relation(fields: [postId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_post_attachments_post")
 
   @@index([postId], map: "idx_post_attachments_post")
   @@map("post_attachments")
@@ -203,8 +203,8 @@ model PostReaction {
   type      String   @db.VarChar(10)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  post Post @relation(fields: [postId], references: [id], onDelete: Cascade, map: "fk_post_reactions_post")
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade, map: "fk_post_reactions_user")
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_post_reactions_post")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_post_reactions_user")
 
   @@id([postId, userId])
   @@map("post_reactions")
@@ -215,8 +215,8 @@ model PostScrap {
   postId    BigInt   @map("post_id")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade, map: "fk_post_scraps_user")
-  post Post @relation(fields: [postId], references: [id], onDelete: Cascade, map: "fk_post_scraps_post")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_post_scraps_user")
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_post_scraps_post")
 
   @@id([userId, postId])
   @@index([userId, createdAt(sort: Desc)], map: "idx_post_scraps_user_date")
@@ -238,9 +238,9 @@ model Comment {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
-  post     Post             @relation(fields: [postId], references: [id], onDelete: Cascade, map: "fk_comments_post")
-  author   User             @relation(fields: [userId], references: [id], onDelete: Cascade, map: "fk_comments_user")
-  parent   Comment?         @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade, map: "fk_comments_parent")
+  post     Post             @relation(fields: [postId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_comments_post")
+  author   User             @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_comments_user")
+  parent   Comment?         @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_comments_parent")
   replies  Comment[]        @relation("CommentReplies")
   mentions CommentMention[]
 
@@ -254,8 +254,8 @@ model CommentMention {
   commentId       BigInt @map("comment_id")
   mentionedUserId BigInt @map("mentioned_user_id")
 
-  comment       Comment @relation(fields: [commentId], references: [id], onDelete: Cascade, map: "fk_comment_mentions_comment")
-  mentionedUser User    @relation(fields: [mentionedUserId], references: [id], onDelete: Cascade, map: "fk_comment_mentions_user")
+  comment       Comment @relation(fields: [commentId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_comment_mentions_comment")
+  mentionedUser User    @relation(fields: [mentionedUserId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_comment_mentions_user")
 
   @@unique([commentId, mentionedUserId], map: "uk_comment_mentions_unique")
   @@map("comment_mentions")
@@ -270,7 +270,7 @@ model Report {
   status     String   @default("PENDING") @db.VarChar(20)
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  reporter User @relation(fields: [reporterId], references: [id], onDelete: Cascade, map: "fk_reports_reporter")
+  reporter User @relation(fields: [reporterId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_reports_reporter")
 
   @@unique([reporterId, targetType, targetId], map: "uk_reports_duplicate_check")
   @@index([targetType, targetId, status], map: "idx_reports_target_count")
@@ -286,8 +286,8 @@ model Notification {
   isRead     Boolean  @default(false) @map("is_read")
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  receiver User  @relation("NotificationReceiver", fields: [receiverId], references: [id], onDelete: Cascade, map: "fk_notifications_receiver")
-  sender   User? @relation("NotificationSender", fields: [senderId], references: [id], onDelete: Cascade, map: "fk_notifications_sender")
+  receiver User  @relation("NotificationReceiver", fields: [receiverId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_notifications_receiver")
+  sender   User? @relation("NotificationSender", fields: [senderId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_notifications_sender")
 
   @@map("notifications")
 }
