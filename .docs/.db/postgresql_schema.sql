@@ -19,12 +19,12 @@ $$ LANGUAGE plpgsql;
 -- ============================================================================
 CREATE TABLE users (
     id                  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    email               VARCHAR(255) NOT NULL,
-    password_hash       VARCHAR(255) NOT NULL,
-    nickname            VARCHAR(50)  NOT NULL,
-    role                VARCHAR(20)  NOT NULL DEFAULT 'USER' CHECK (role IN ('USER', 'ADMIN')),
-    profanity_filter_on BOOLEAN      NOT NULL DEFAULT TRUE,
-    created_at          TIMESTAMPTZ  NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    email               VARCHAR(255)    NOT NULL,
+    password_hash       VARCHAR(255)    NOT NULL,
+    nickname            VARCHAR(50)     NOT NULL,
+    role                VARCHAR(20)     NOT NULL DEFAULT 'USER' CHECK (role IN ('USER', 'ADMIN')),
+    profanity_filter_on BOOLEAN         NOT NULL DEFAULT TRUE,
+    created_at          TIMESTAMPTZ     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uk_users_email UNIQUE (email),
     CONSTRAINT uk_users_nickname UNIQUE (nickname)
 );
@@ -39,17 +39,17 @@ COMMENT ON COLUMN users.profanity_filter_on IS '개인별 욕설 자동 블라�
 -- ============================================================================
 CREATE TABLE galleries (
     id                   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    slug                 VARCHAR(50)  NOT NULL,
-    name                 VARCHAR(100) NOT NULL,
-    description          TEXT         NULL,
-    owner_id             BIGINT       NULL,
-    status               VARCHAR(20)  NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'VACANT', 'CLOSED')),
-    closed_at            TIMESTAMPTZ  NULL,
-    popular_threshold    INT          NOT NULL DEFAULT 10,
-    is_category_required BOOLEAN      NOT NULL DEFAULT FALSE,
-    created_at           TIMESTAMPTZ  NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    slug                 VARCHAR(50)     NOT NULL,
+    name                 VARCHAR(100)    NOT NULL,
+    description          TEXT            NULL,
+    owner_id             BIGINT          NULL,
+    status               VARCHAR(20)     NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'VACANT', 'CLOSED')),
+    closed_at            TIMESTAMPTZ     NULL,
+    popular_threshold    INT             NOT NULL DEFAULT 10,
+    is_category_required BOOLEAN         NOT NULL DEFAULT FALSE,
+    created_at           TIMESTAMPTZ     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uk_galleries_slug UNIQUE (slug),
-    CONSTRAINT fk_galleries_owner FOREIGN KEY (owner_id) REFERENCES users (id) ON DELETE SET NULL
+    CONSTRAINT fk_galleries_owner FOREIGN KEY (owner_id) REFERENCES users (id) ON DELETE SET NULL ON UPDATE NO ACTION
 );
 
 -- 30일 경과 폐쇄 갤러리 배치 삭제용 부분 인덱스 (Partial Index)
@@ -64,16 +64,16 @@ COMMENT ON COLUMN galleries.status IS 'ACTIVE: 정상, VACANT: 방장 공석, CL
 -- ============================================================================
 CREATE TABLE gallery_managers (
     id               BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    gallery_id       BIGINT      NOT NULL,
-    user_id          BIGINT      NOT NULL,
-    can_edit_gallery BOOLEAN     NOT NULL DEFAULT FALSE,
-    can_manage_tags  BOOLEAN     NOT NULL DEFAULT TRUE,
-    can_manage_posts BOOLEAN     NOT NULL DEFAULT TRUE,
-    can_ban_users    BOOLEAN     NOT NULL DEFAULT TRUE,
-    appointed_at     TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    gallery_id       BIGINT          NOT NULL,
+    user_id          BIGINT          NOT NULL,
+    can_edit_gallery BOOLEAN         NOT NULL DEFAULT FALSE,
+    can_manage_tags  BOOLEAN         NOT NULL DEFAULT TRUE,
+    can_manage_posts BOOLEAN         NOT NULL DEFAULT TRUE,
+    can_ban_users    BOOLEAN         NOT NULL DEFAULT TRUE,
+    appointed_at     TIMESTAMPTZ     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uk_gallery_managers_gal_user UNIQUE (gallery_id, user_id),
-    CONSTRAINT fk_gallery_managers_gallery FOREIGN KEY (gallery_id) REFERENCES galleries (id) ON DELETE CASCADE,
-    CONSTRAINT fk_gallery_managers_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+    CONSTRAINT fk_gallery_managers_gallery FOREIGN KEY (gallery_id) REFERENCES galleries (id) ON DELETE CASCADE ON UPDATE NO ACTION,
+    CONSTRAINT fk_gallery_managers_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE ON UPDATE NO ACTION
 );
 
 -- 방장 탈퇴 시 선임순(appointed_at ASC) 자동 승계 조회용 인덱스
@@ -87,15 +87,15 @@ COMMENT ON TABLE gallery_managers IS '갤러리 부방장(공통 방장) 및 위
 -- ============================================================================
 CREATE TABLE gallery_bans (
     id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    gallery_id BIGINT       NOT NULL,
-    user_id    BIGINT       NOT NULL,
-    banned_by  BIGINT       NULL,
-    reason     VARCHAR(255) NULL,
-    expired_at TIMESTAMPTZ  NULL,
-    created_at TIMESTAMPTZ  NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_gallery_bans_gallery FOREIGN KEY (gallery_id) REFERENCES galleries (id) ON DELETE CASCADE,
-    CONSTRAINT fk_gallery_bans_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
-    CONSTRAINT fk_gallery_bans_admin FOREIGN KEY (banned_by) REFERENCES users (id) ON DELETE SET NULL
+    gallery_id BIGINT          NOT NULL,
+    user_id    BIGINT          NOT NULL,
+    banned_by  BIGINT          NULL,
+    reason     VARCHAR(255)    NULL,
+    expired_at TIMESTAMPTZ     NULL,
+    created_at TIMESTAMPTZ     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_gallery_bans_gallery FOREIGN KEY (gallery_id) REFERENCES galleries (id) ON DELETE CASCADE ON UPDATE NO ACTION,
+    CONSTRAINT fk_gallery_bans_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE ON UPDATE NO ACTION,
+    CONSTRAINT fk_gallery_bans_admin FOREIGN KEY (banned_by) REFERENCES users (id) ON DELETE SET NULL ON UPDATE NO ACTION
 );
 
 CREATE INDEX idx_gallery_bans_check ON gallery_bans (gallery_id, user_id, expired_at);
@@ -108,11 +108,11 @@ COMMENT ON TABLE gallery_bans IS '갤러리별 유저 활동 차단 테이블';
 -- ============================================================================
 CREATE TABLE gallery_categories (
     id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    gallery_id BIGINT      NOT NULL,
-    name       VARCHAR(30) NOT NULL,
-    sort_order INT         NOT NULL DEFAULT 0,
+    gallery_id BIGINT          NOT NULL,
+    name       VARCHAR(30)     NOT NULL,
+    sort_order INT             NOT NULL DEFAULT 0,
     CONSTRAINT uk_gallery_categories_gal_name UNIQUE (gallery_id, name),
-    CONSTRAINT fk_gallery_categories_gallery FOREIGN KEY (gallery_id) REFERENCES galleries (id) ON DELETE CASCADE
+    CONSTRAINT fk_gallery_categories_gallery FOREIGN KEY (gallery_id) REFERENCES galleries (id) ON DELETE CASCADE ON UPDATE NO ACTION
 );
 
 COMMENT ON TABLE gallery_categories IS '갤러리별 게시글 카테고리 테이블';
@@ -123,14 +123,14 @@ COMMENT ON TABLE gallery_categories IS '갤러리별 게시글 카테고리 테�
 -- ============================================================================
 CREATE TABLE gallery_tags (
     id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    gallery_id  BIGINT      NOT NULL,
-    name        VARCHAR(30) NOT NULL,
-    is_official BOOLEAN     NOT NULL DEFAULT FALSE,
-    created_by  BIGINT      NULL,
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    gallery_id  BIGINT          NOT NULL,
+    name        VARCHAR(30)     NOT NULL,
+    is_official BOOLEAN         NOT NULL DEFAULT FALSE,
+    created_by  BIGINT          NULL,
+    created_at  TIMESTAMPTZ     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uk_gallery_tags_gal_name UNIQUE (gallery_id, name),
-    CONSTRAINT fk_gallery_tags_gallery FOREIGN KEY (gallery_id) REFERENCES galleries (id) ON DELETE CASCADE,
-    CONSTRAINT fk_gallery_tags_creator FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL
+    CONSTRAINT fk_gallery_tags_gallery FOREIGN KEY (gallery_id) REFERENCES galleries (id) ON DELETE CASCADE ON UPDATE NO ACTION,
+    CONSTRAINT fk_gallery_tags_creator FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL ON UPDATE NO ACTION
 );
 
 CREATE INDEX idx_gallery_tags_official ON gallery_tags (gallery_id, is_official);
@@ -144,23 +144,23 @@ COMMENT ON COLUMN gallery_tags.is_official IS 'TRUE: 방장/부방장 생성 기
 -- ============================================================================
 CREATE TABLE posts (
     id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    gallery_id    BIGINT       NOT NULL,
-    category_id   BIGINT       NULL,
-    user_id       BIGINT       NOT NULL,
-    title         VARCHAR(200) NOT NULL,
-    content       TEXT         NOT NULL,
-    status        VARCHAR(20)  NOT NULL DEFAULT 'PUBLISHED' CHECK (status IN ('DRAFT', 'PUBLISHED')),
-    is_notice     BOOLEAN      NOT NULL DEFAULT FALSE,
-    is_blinded    BOOLEAN      NOT NULL DEFAULT FALSE,
-    has_profanity BOOLEAN      NOT NULL DEFAULT FALSE,
-    view_count    INT          NOT NULL DEFAULT 0,
-    upvotes       INT          NOT NULL DEFAULT 0,
-    downvotes     INT          NOT NULL DEFAULT 0,
-    created_at    TIMESTAMPTZ  NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at    TIMESTAMPTZ  NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_posts_gallery FOREIGN KEY (gallery_id) REFERENCES galleries (id) ON DELETE CASCADE,
-    CONSTRAINT fk_posts_category FOREIGN KEY (category_id) REFERENCES gallery_categories (id) ON DELETE SET NULL,
-    CONSTRAINT fk_posts_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+    gallery_id    BIGINT          NOT NULL,
+    category_id   BIGINT          NULL,
+    user_id       BIGINT          NOT NULL,
+    title         VARCHAR(200)    NOT NULL,
+    content       TEXT            NOT NULL,
+    status        VARCHAR(20)     NOT NULL DEFAULT 'PUBLISHED' CHECK (status IN ('DRAFT', 'PUBLISHED')),
+    is_notice     BOOLEAN         NOT NULL DEFAULT FALSE,
+    is_blinded    BOOLEAN         NOT NULL DEFAULT FALSE,
+    has_profanity BOOLEAN         NOT NULL DEFAULT FALSE,
+    view_count    INT             NOT NULL DEFAULT 0,
+    upvotes       INT             NOT NULL DEFAULT 0,
+    downvotes     INT             NOT NULL DEFAULT 0,
+    created_at    TIMESTAMPTZ     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at    TIMESTAMPTZ     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_posts_gallery FOREIGN KEY (gallery_id) REFERENCES galleries (id) ON DELETE CASCADE ON UPDATE NO ACTION,
+    CONSTRAINT fk_posts_category FOREIGN KEY (category_id) REFERENCES gallery_categories (id) ON DELETE SET NULL ON UPDATE NO ACTION,
+    CONSTRAINT fk_posts_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE ON UPDATE NO ACTION
 );
 
 -- 발행된(PUBLISHED) 글만 대상으로 하는 부분 인덱스 (목록/정렬 속도 극대화)
@@ -191,8 +191,8 @@ CREATE TABLE post_tags (
     post_id BIGINT NOT NULL,
     tag_id  BIGINT NOT NULL,
     PRIMARY KEY (post_id, tag_id),
-    CONSTRAINT fk_post_tags_post FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE,
-    CONSTRAINT fk_post_tags_tag FOREIGN KEY (tag_id) REFERENCES gallery_tags (id) ON DELETE CASCADE
+    CONSTRAINT fk_post_tags_post FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE ON UPDATE NO ACTION,
+    CONSTRAINT fk_post_tags_tag FOREIGN KEY (tag_id) REFERENCES gallery_tags (id) ON DELETE CASCADE ON UPDATE NO ACTION
 );
 
 CREATE INDEX idx_post_tags_tag ON post_tags (tag_id, post_id);
@@ -205,18 +205,19 @@ COMMENT ON TABLE post_tags IS '게시글-태그 다대다 매핑 테이블';
 -- ============================================================================
 CREATE TABLE post_attachments (
     id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    post_id         BIGINT       NOT NULL,
-    original_name   VARCHAR(255) NOT NULL,
-    stored_path     VARCHAR(500) NOT NULL,
-    file_type       VARCHAR(10)  NOT NULL CHECK (file_type IN ('TXT', 'PNG', 'JPEG', 'GIF')),
-    file_size       BIGINT       NOT NULL,
-    is_inline_image BOOLEAN      NOT NULL DEFAULT FALSE,
-    CONSTRAINT fk_post_attachments_post FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE
+    post_id         BIGINT          NULL,
+    original_name   VARCHAR(255)    NOT NULL,
+    stored_path     VARCHAR(500)    NOT NULL,
+    file_type       VARCHAR(10)     NOT NULL CHECK (file_type IN ('TXT', 'PNG', 'JPEG', 'GIF')),
+    file_size       BIGINT          NOT NULL,
+    is_inline_image BOOLEAN         NOT NULL DEFAULT FALSE,
+    CONSTRAINT fk_post_attachments_post FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE ON UPDATE NO ACTION
 );
 
 CREATE INDEX idx_post_attachments_post ON post_attachments (post_id);
 
 COMMENT ON TABLE post_attachments IS '게시글 첨부파일 및 이미지 테이블';
+COMMENT ON COLUMN post_attachments.post_id IS '소속 게시글 ID (글 저장 전 선업로드 임시 등록 시 NULL, 저장 시 연결)';
 
 
 -- ============================================================================
@@ -228,8 +229,8 @@ CREATE TABLE post_reactions (
     type       VARCHAR(10) NOT NULL CHECK (type IN ('UP', 'DOWN')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (post_id, user_id),
-    CONSTRAINT fk_post_reactions_post FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE,
-    CONSTRAINT fk_post_reactions_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+    CONSTRAINT fk_post_reactions_post FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE ON UPDATE NO ACTION,
+    CONSTRAINT fk_post_reactions_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE ON UPDATE NO ACTION
 );
 
 COMMENT ON TABLE post_reactions IS '게시글 추천/비추천 테이블 (1인 1회 제한)';
@@ -243,8 +244,8 @@ CREATE TABLE post_scraps (
     post_id    BIGINT      NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, post_id),
-    CONSTRAINT fk_post_scraps_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
-    CONSTRAINT fk_post_scraps_post FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE
+    CONSTRAINT fk_post_scraps_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE ON UPDATE NO ACTION,
+    CONSTRAINT fk_post_scraps_post FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE ON UPDATE NO ACTION
 );
 
 CREATE INDEX idx_post_scraps_user_date ON post_scraps (user_id, created_at DESC);
@@ -265,9 +266,9 @@ CREATE TABLE comments (
     has_profanity BOOLEAN     NOT NULL DEFAULT FALSE,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at    TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_comments_post FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE,
-    CONSTRAINT fk_comments_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
-    CONSTRAINT fk_comments_parent FOREIGN KEY (parent_id) REFERENCES comments (id) ON DELETE CASCADE
+    CONSTRAINT fk_comments_post FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE ON UPDATE NO ACTION,
+    CONSTRAINT fk_comments_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE ON UPDATE NO ACTION,
+    CONSTRAINT fk_comments_parent FOREIGN KEY (parent_id) REFERENCES comments (id) ON DELETE CASCADE ON UPDATE NO ACTION
 );
 
 CREATE INDEX idx_comments_post_paging ON comments (post_id, created_at ASC);
@@ -288,8 +289,8 @@ CREATE TABLE comment_mentions (
     comment_id        BIGINT NOT NULL,
     mentioned_user_id BIGINT NOT NULL,
     CONSTRAINT uk_comment_mentions_unique UNIQUE (comment_id, mentioned_user_id),
-    CONSTRAINT fk_comment_mentions_comment FOREIGN KEY (comment_id) REFERENCES comments (id) ON DELETE CASCADE,
-    CONSTRAINT fk_comment_mentions_user FOREIGN KEY (mentioned_user_id) REFERENCES users (id) ON DELETE CASCADE
+    CONSTRAINT fk_comment_mentions_comment FOREIGN KEY (comment_id) REFERENCES comments (id) ON DELETE CASCADE ON UPDATE NO ACTION,
+    CONSTRAINT fk_comment_mentions_user FOREIGN KEY (mentioned_user_id) REFERENCES users (id) ON DELETE CASCADE ON UPDATE NO ACTION
 );
 
 COMMENT ON TABLE comment_mentions IS '댓글 멘션 추적 테이블';
@@ -307,7 +308,7 @@ CREATE TABLE reports (
     status      VARCHAR(20)  NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'RESOLVED')),
     created_at  TIMESTAMPTZ  NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uk_reports_duplicate_check UNIQUE (reporter_id, target_type, target_id),
-    CONSTRAINT fk_reports_reporter FOREIGN KEY (reporter_id) REFERENCES users (id) ON DELETE CASCADE
+    CONSTRAINT fk_reports_reporter FOREIGN KEY (reporter_id) REFERENCES users (id) ON DELETE CASCADE ON UPDATE NO ACTION
 );
 
 CREATE INDEX idx_reports_target_count ON reports (target_type, target_id, status);
@@ -326,8 +327,8 @@ CREATE TABLE notifications (
     target_url  VARCHAR(255) NOT NULL,
     is_read     BOOLEAN      NOT NULL DEFAULT FALSE,
     created_at  TIMESTAMPTZ  NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_notifications_receiver FOREIGN KEY (receiver_id) REFERENCES users (id) ON DELETE CASCADE,
-    CONSTRAINT fk_notifications_sender FOREIGN KEY (sender_id) REFERENCES users (id) ON DELETE CASCADE
+    CONSTRAINT fk_notifications_receiver FOREIGN KEY (receiver_id) REFERENCES users (id) ON DELETE CASCADE ON UPDATE NO ACTION,
+    CONSTRAINT fk_notifications_sender FOREIGN KEY (sender_id) REFERENCES users (id) ON DELETE CASCADE ON UPDATE NO ACTION
 );
 
 -- 읽지 않은 알림만 빠르게 카운트/조회하는 부분 인덱스

@@ -1,61 +1,17 @@
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  directUrl  = env("DIRECT_URL")
+  extensions = [pg_trgm]
 }
 
-// ==========================================
-// Enums
-// ==========================================
-
-enum UserRole {
-  USER
-  ADMIN
-}
-
-enum GalleryStatus {
-  ACTIVE
-  VACANT
-  CLOSED
-}
-
-enum PostStatus {
-  DRAFT
-  PUBLISHED
-}
-
-enum AttachmentFileType {
-  TXT
-  PNG
-  JPEG
-  GIF
-}
-
-enum ReactionType {
-  UP
-  DOWN
-}
-
-enum ReportTargetType {
-  POST
-  COMMENT
-}
-
-enum ReportStatus {
-  PENDING
-  RESOLVED
-}
-
-enum NotificationType {
-  NEW_COMMENT
-  NEW_REPLY
-  MENTION
-  REPORT_THRESHOLD
-}
+// Note: CHECK constraints, partial indexes (WHERE ...), IDENTITY PKs,
+// and updated_at triggers are defined in prisma/migrations/20261216000000_init_postgresql_schema/migration.sql.
 
 // ==========================================
 // 1. 회원 및 갤러리 관리 영역
@@ -63,12 +19,12 @@ enum NotificationType {
 
 model User {
   id                BigInt   @id @default(autoincrement())
-  email             String   @unique @db.VarChar(255)
+  email             String   @unique(map: "uk_users_email") @db.VarChar(255)
   passwordHash      String   @map("password_hash") @db.VarChar(255)
-  nickname          String   @unique @db.VarChar(50)
-  role              UserRole @default(USER)
+  nickname          String   @unique(map: "uk_users_nickname") @db.VarChar(50)
+  role              String   @default("USER") @db.VarChar(20)
   profanityFilterOn Boolean  @default(true) @map("profanity_filter_on")
-  createdAt         DateTime @default(now()) @map("created_at")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   ownedGalleries        Gallery[]        @relation("GalleryOwner")
   managedGalleries      GalleryManager[]
@@ -88,25 +44,24 @@ model User {
 }
 
 model Gallery {
-  id                 BigInt        @id @default(autoincrement())
-  slug               String        @unique @db.VarChar(50)
-  name               String        @db.VarChar(100)
-  description        String?       @db.Text
-  ownerId            BigInt?       @map("owner_id")
-  status             GalleryStatus @default(ACTIVE)
-  closedAt           DateTime?     @map("closed_at")
-  popularThreshold   Int           @default(10) @map("popular_threshold")
-  isCategoryRequired Boolean       @default(false) @map("is_category_required")
-  createdAt          DateTime      @default(now()) @map("created_at")
+  id                 BigInt    @id @default(autoincrement())
+  slug               String    @unique(map: "uk_galleries_slug") @db.VarChar(50)
+  name               String    @db.VarChar(100)
+  description        String?   @db.Text
+  ownerId            BigInt?   @map("owner_id")
+  status             String    @default("ACTIVE") @db.VarChar(20)
+  closedAt           DateTime? @map("closed_at") @db.Timestamptz
+  popularThreshold   Int       @default(10) @map("popular_threshold")
+  isCategoryRequired Boolean   @default(false) @map("is_category_required")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
-  owner      User?             @relation("GalleryOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  owner      User?             @relation("GalleryOwner", fields: [ownerId], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_galleries_owner")
   managers   GalleryManager[]
   bans       GalleryBan[]
   categories GalleryCategory[]
   tags       GalleryTag[]
   posts      Post[]
 
-  @@index([status, closedAt])
   @@map("galleries")
 }
 
@@ -118,13 +73,13 @@ model GalleryManager {
   canManageTags  Boolean  @default(true) @map("can_manage_tags")
   canManagePosts Boolean  @default(true) @map("can_manage_posts")
   canBanUsers    Boolean  @default(true) @map("can_ban_users")
-  appointedAt    DateTime @default(now()) @map("appointed_at")
+  appointedAt    DateTime @default(now()) @map("appointed_at") @db.Timestamptz
 
-  gallery Gallery @relation(fields: [galleryId], references: [id], onDelete: Cascade)
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gallery Gallery @relation(fields: [galleryId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_gallery_managers_gallery")
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_gallery_managers_user")
 
-  @@unique([galleryId, userId])
-  @@index([galleryId, appointedAt])
+  @@unique([galleryId, userId], map: "uk_gallery_managers_gal_user")
+  @@index([galleryId, appointedAt(sort: Asc)], map: "idx_gallery_managers_succession")
   @@map("gallery_managers")
 }
 
@@ -134,14 +89,14 @@ model GalleryBan {
   userId    BigInt    @map("user_id")
   bannedBy  BigInt?   @map("banned_by")
   reason    String?   @db.VarChar(255)
-  expiredAt DateTime? @map("expired_at")
-  createdAt DateTime  @default(now()) @map("created_at")
+  expiredAt DateTime? @map("expired_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
-  gallery     Gallery @relation(fields: [galleryId], references: [id], onDelete: Cascade)
-  user        User    @relation("BannedUser", fields: [userId], references: [id], onDelete: Cascade)
-  bannedAdmin User?   @relation("BannedByAdmin", fields: [bannedBy], references: [id], onDelete: SetNull)
+  gallery     Gallery @relation(fields: [galleryId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_gallery_bans_gallery")
+  user        User    @relation("BannedUser", fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_gallery_bans_user")
+  bannedAdmin User?   @relation("BannedByAdmin", fields: [bannedBy], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_gallery_bans_admin")
 
-  @@index([galleryId, userId])
+  @@index([galleryId, userId, expiredAt], map: "idx_gallery_bans_check")
   @@map("gallery_bans")
 }
 
@@ -155,10 +110,10 @@ model GalleryCategory {
   name      String @db.VarChar(30)
   sortOrder Int    @default(0) @map("sort_order")
 
-  gallery Gallery @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+  gallery Gallery @relation(fields: [galleryId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_gallery_categories_gallery")
   posts   Post[]
 
-  @@index([galleryId, sortOrder])
+  @@unique([galleryId, name], map: "uk_gallery_categories_gal_name")
   @@map("gallery_categories")
 }
 
@@ -168,13 +123,14 @@ model GalleryTag {
   name       String   @db.VarChar(30)
   isOfficial Boolean  @default(false) @map("is_official")
   createdBy  BigInt?  @map("created_by")
-  createdAt  DateTime @default(now()) @map("created_at")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  gallery Gallery   @relation(fields: [galleryId], references: [id], onDelete: Cascade)
-  creator User?     @relation(fields: [createdBy], references: [id], onDelete: SetNull)
+  gallery Gallery   @relation(fields: [galleryId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_gallery_tags_gallery")
+  creator User?     @relation(fields: [createdBy], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_gallery_tags_creator")
   posts   PostTag[]
 
-  @@unique([galleryId, name])
+  @@unique([galleryId, name], map: "uk_gallery_tags_gal_name")
+  @@index([galleryId, isOfficial], map: "idx_gallery_tags_official")
   @@map("gallery_tags")
 }
 
@@ -183,32 +139,34 @@ model GalleryTag {
 // ==========================================
 
 model Post {
-  id           BigInt     @id @default(autoincrement())
-  galleryId    BigInt     @map("gallery_id")
-  categoryId   BigInt?    @map("category_id")
-  userId       BigInt     @map("user_id")
-  title        String     @db.VarChar(200)
-  content      String     @db.Text
-  status       PostStatus @default(PUBLISHED)
-  isNotice     Boolean    @default(false) @map("is_notice")
-  isBlinded    Boolean    @default(false) @map("is_blinded")
-  hasProfanity Boolean    @default(false) @map("has_profanity")
-  viewCount    Int        @default(0) @map("view_count")
-  upvotes      Int        @default(0)
-  downvotes    Int        @default(0)
-  createdAt    DateTime   @default(now()) @map("created_at")
-  updatedAt    DateTime   @updatedAt @map("updated_at")
+  id           BigInt   @id @default(autoincrement())
+  galleryId    BigInt   @map("gallery_id")
+  categoryId   BigInt?  @map("category_id")
+  userId       BigInt   @map("user_id")
+  title        String   @db.VarChar(200)
+  content      String   @db.Text
+  status       String   @default("PUBLISHED") @db.VarChar(20)
+  isNotice     Boolean  @default(false) @map("is_notice")
+  isBlinded    Boolean  @default(false) @map("is_blinded")
+  hasProfanity Boolean  @default(false) @map("has_profanity")
+  viewCount    Int      @default(0) @map("view_count")
+  upvotes      Int      @default(0)
+  downvotes    Int      @default(0)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
-  gallery     Gallery          @relation(fields: [galleryId], references: [id], onDelete: Cascade)
-  category    GalleryCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  author      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gallery     Gallery          @relation(fields: [galleryId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_posts_gallery")
+  category    GalleryCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_posts_category")
+  author      User             @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_posts_user")
   tags        PostTag[]
   attachments PostAttachment[]
   reactions   PostReaction[]
   scraps      PostScrap[]
   comments    Comment[]
 
-  @@index([galleryId, status, isNotice, createdAt])
+  @@index([userId, status, createdAt(sort: Desc)], map: "idx_posts_user_status")
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "idx_posts_title_trgm")
+  @@index([content(ops: raw("gin_trgm_ops"))], type: Gin, map: "idx_posts_content_trgm")
   @@map("posts")
 }
 
@@ -216,35 +174,37 @@ model PostTag {
   postId BigInt @map("post_id")
   tagId  BigInt @map("tag_id")
 
-  post Post       @relation(fields: [postId], references: [id], onDelete: Cascade)
-  tag  GalleryTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  post Post       @relation(fields: [postId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_post_tags_post")
+  tag  GalleryTag @relation(fields: [tagId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_post_tags_tag")
 
   @@id([postId, tagId])
+  @@index([tagId, postId], map: "idx_post_tags_tag")
   @@map("post_tags")
 }
 
 model PostAttachment {
-  id            BigInt             @id @default(autoincrement())
-  postId        BigInt?            @map("post_id")
-  originalName  String             @map("original_name") @db.VarChar(255)
-  storedPath    String             @map("stored_path") @db.VarChar(500)
-  fileType      AttachmentFileType @map("file_type")
-  fileSize      BigInt             @map("file_size")
-  isInlineImage Boolean            @default(false) @map("is_inline_image")
+  id            BigInt  @id @default(autoincrement())
+  postId        BigInt? @map("post_id")
+  originalName  String  @map("original_name") @db.VarChar(255)
+  storedPath    String  @map("stored_path") @db.VarChar(500)
+  fileType      String  @map("file_type") @db.VarChar(10)
+  fileSize      BigInt  @map("file_size")
+  isInlineImage Boolean @default(false) @map("is_inline_image")
 
-  post Post? @relation(fields: [postId], references: [id], onDelete: Cascade)
+  post Post? @relation(fields: [postId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_post_attachments_post")
 
+  @@index([postId], map: "idx_post_attachments_post")
   @@map("post_attachments")
 }
 
 model PostReaction {
-  postId    BigInt       @map("post_id")
-  userId    BigInt       @map("user_id")
-  type      ReactionType
-  createdAt DateTime     @default(now()) @map("created_at")
+  postId    BigInt   @map("post_id")
+  userId    BigInt   @map("user_id")
+  type      String   @db.VarChar(10)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_post_reactions_post")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_post_reactions_user")
 
   @@id([postId, userId])
   @@map("post_reactions")
@@ -253,12 +213,13 @@ model PostReaction {
 model PostScrap {
   userId    BigInt   @map("user_id")
   postId    BigInt   @map("post_id")
-  createdAt DateTime @default(now()) @map("created_at")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_post_scraps_user")
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_post_scraps_post")
 
   @@id([userId, postId])
+  @@index([userId, createdAt(sort: Desc)], map: "idx_post_scraps_user_date")
   @@map("post_scraps")
 }
 
@@ -274,16 +235,17 @@ model Comment {
   content      String   @db.Text
   isBlinded    Boolean  @default(false) @map("is_blinded")
   hasProfanity Boolean  @default(false) @map("has_profanity")
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
-  post     Post             @relation(fields: [postId], references: [id], onDelete: Cascade)
-  author   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  parent   Comment?         @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  post     Post             @relation(fields: [postId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_comments_post")
+  author   User             @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_comments_user")
+  parent   Comment?         @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_comments_parent")
   replies  Comment[]        @relation("CommentReplies")
   mentions CommentMention[]
 
-  @@index([postId, createdAt])
+  @@index([postId, createdAt(sort: Asc)], map: "idx_comments_post_paging")
+  @@index([userId, createdAt(sort: Desc)], map: "idx_comments_user_paging")
   @@map("comments")
 }
 
@@ -292,40 +254,40 @@ model CommentMention {
   commentId       BigInt @map("comment_id")
   mentionedUserId BigInt @map("mentioned_user_id")
 
-  comment       Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
-  mentionedUser User    @relation(fields: [mentionedUserId], references: [id], onDelete: Cascade)
+  comment       Comment @relation(fields: [commentId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_comment_mentions_comment")
+  mentionedUser User    @relation(fields: [mentionedUserId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_comment_mentions_user")
 
+  @@unique([commentId, mentionedUserId], map: "uk_comment_mentions_unique")
   @@map("comment_mentions")
 }
 
 model Report {
-  id         BigInt           @id @default(autoincrement())
-  reporterId BigInt           @map("reporter_id")
-  targetType ReportTargetType @map("target_type")
-  targetId   BigInt           @map("target_id")
-  reason     String           @db.VarChar(255)
-  status     ReportStatus     @default(PENDING)
-  createdAt  DateTime         @default(now()) @map("created_at")
+  id         BigInt   @id @default(autoincrement())
+  reporterId BigInt   @map("reporter_id")
+  targetType String   @map("target_type") @db.VarChar(20)
+  targetId   BigInt   @map("target_id")
+  reason     String   @db.VarChar(255)
+  status     String   @default("PENDING") @db.VarChar(20)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  reporter User @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  reporter User @relation(fields: [reporterId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_reports_reporter")
 
   @@unique([reporterId, targetType, targetId], map: "uk_reports_duplicate_check")
-  @@index([targetType, targetId, status])
+  @@index([targetType, targetId, status], map: "idx_reports_target_count")
   @@map("reports")
 }
 
 model Notification {
-  id         BigInt           @id @default(autoincrement())
-  receiverId BigInt           @map("receiver_id")
-  senderId   BigInt?          @map("sender_id")
-  type       NotificationType
-  targetUrl  String           @map("target_url") @db.VarChar(255)
-  isRead     Boolean          @default(false) @map("is_read")
-  createdAt  DateTime         @default(now()) @map("created_at")
+  id         BigInt   @id @default(autoincrement())
+  receiverId BigInt   @map("receiver_id")
+  senderId   BigInt?  @map("sender_id")
+  type       String   @db.VarChar(30)
+  targetUrl  String   @map("target_url") @db.VarChar(255)
+  isRead     Boolean  @default(false) @map("is_read")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  receiver User  @relation("NotificationReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
-  sender   User? @relation("NotificationSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver User  @relation("NotificationReceiver", fields: [receiverId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_notifications_receiver")
+  sender   User? @relation("NotificationSender", fields: [senderId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_notifications_sender")
 
-  @@index([receiverId, isRead, createdAt])
   @@map("notifications")
 }
