@@ -21,6 +21,7 @@ model User {
   id                BigInt   @id @default(autoincrement())
   email             String   @unique(map: "uk_users_email") @db.VarChar(255)
   passwordHash      String   @map("password_hash") @db.VarChar(255)
+  refreshTokenHash  String?  @map("refresh_token_hash") @db.VarChar(255)
   nickname          String   @unique(map: "uk_users_nickname") @db.VarChar(50)
   role              String   @default("USER") @db.VarChar(20)
   profanityFilterOn Boolean  @default(true) @map("profanity_filter_on")
