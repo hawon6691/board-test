@@ -19,6 +19,7 @@ DECLARE
     v_comment_id              BIGINT;
     v_survivor_post_id        BIGINT;
     v_survivor_comment_id     BIGINT;
+    v_sent_notification_id    BIGINT;
     v_temp_attachment_id      BIGINT;
     v_linked_attachment_id    BIGINT;
     v_old_updated_at          TIMESTAMPTZ;
@@ -193,7 +194,8 @@ BEGIN
     VALUES (v_survivor_comment_id, v_member_id);
 
     INSERT INTO notifications (receiver_id, sender_id, type, target_url)
-    VALUES (v_survivor_id, v_member_id, 'NEW_COMMENT', '/posts/' || v_survivor_post_id);
+    VALUES (v_survivor_id, v_member_id, 'NEW_COMMENT', '/posts/' || v_survivor_post_id)
+    RETURNING id INTO v_sent_notification_id;
 
     -- 4-1. 방장 탈퇴 시 갤러리 유지 (ON DELETE SET NULL) 검증
     DELETE FROM users WHERE id = v_owner_id;
@@ -231,7 +233,7 @@ BEGIN
     SELECT COUNT(*) INTO v_member_scraps FROM post_scraps WHERE user_id = v_member_id;
     SELECT COUNT(*) INTO v_member_reports FROM reports WHERE reporter_id = v_member_id;
     SELECT COUNT(*) INTO v_member_notifications FROM notifications WHERE receiver_id = v_member_id;
-    SELECT COUNT(*) INTO v_member_sent_notis FROM notifications WHERE sender_id = v_member_id;
+    SELECT COUNT(*) INTO v_member_sent_notis FROM notifications WHERE id = v_sent_notification_id;
     SELECT COUNT(*) INTO v_member_mentions FROM comment_mentions WHERE mentioned_user_id = v_member_id;
 
     IF v_member_posts <> 0
