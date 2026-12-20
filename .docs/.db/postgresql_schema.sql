@@ -21,6 +21,7 @@ CREATE TABLE users (
     id                  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     email               VARCHAR(255)    NOT NULL,
     password_hash       VARCHAR(255)    NOT NULL,
+    refresh_token_hash  VARCHAR(255)    NULL,
     nickname            VARCHAR(50)     NOT NULL,
     role                VARCHAR(20)     NOT NULL DEFAULT 'USER' CHECK (role IN ('USER', 'ADMIN')),
     profanity_filter_on BOOLEAN         NOT NULL DEFAULT TRUE,

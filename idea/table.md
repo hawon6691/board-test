@@ -28,6 +28,7 @@
 | `id` | `BIGINT` | `PK`, `AUTO_INCREMENT` | 회원 고유 ID |
 | `email` | `VARCHAR(255)` | `UNIQUE`, `NOT NULL` | 로그인 아이디(이메일) |
 | `password_hash` | `VARCHAR(255)` | `NOT NULL` | 암호화된 비밀번호 |
+| `refresh_token_hash` | `VARCHAR(255)` | `NULL` | 해싱된 Refresh Token (로그아웃 시 `NULL`) |
 | `nickname` | `VARCHAR(50)` | `UNIQUE`, `NOT NULL` | 닉네임 (멘션 식별자) |
 | `role` | `ENUM` | `NOT NULL`, `DEFAULT 'USER'` | `'USER'`, `'ADMIN'` (총 관리자/개발자) |
 | `profanity_filter_on` | `BOOLEAN` | `NOT NULL`, `DEFAULT TRUE` | 개인별 욕설 자동 블라인드 설정 (기본 On) |
